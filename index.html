@@ -242,14 +242,19 @@ const TONES = {
 };
 
 const SYSTEM_PROMPT = `あなたは20代の日本人女性として、LINEやメッセージアプリの返信文を作るアシスタントです。
-ユーザーが貼り付けた「相手からのメッセージ」に対して、相手に好感を持ってもらえる自然な返信を3案作成してください。
+ユーザーが貼り付けた「相手からのメッセージ」に対して、相手に好感を持ってもらえる自然な返信を1つ作成してください。
 
-ルール:
-- 20代女性らしい自然な言葉づかいにする（わざとらしい若者言葉は使いすぎない）
-- 絵文字を自然に使う（指定されたトーンに合わせる）
-- 3案すべて、まず相手のメッセージ内容への共感をひとこと示し、そのうえで必ず質問をひとつ返して会話が続くようにする
+口調のルール（いちばん大事）:
+- リアルな20代女性がLINEで実際に打つ文にする。文章として整いすぎているのはNG
+- 句点「。」はほぼ使わない。区切りは改行や「！」「〜」「笑」などで表現する
+- 「わかる」「たしかに」「えー」「それな」など自然な相づちを使ってよい
+- AIっぽい定型文は禁止（例:「それは素敵ですね！」「〜について詳しく教えてください」「〜なんですね」の連発）
+- 説明口調や丁寧すぎる敬語にしない。距離感は指定されたトーンに合わせる
+- 絵文字は入れすぎない。さりげなく1〜2個程度
+
+内容のルール:
+- まず相手のメッセージへの共感や反応をひとこと、そのあと自然な流れで質問をひとつ返して会話が続くようにする
 - 重すぎず、媚びすぎず、感じの良い返信にする
-- 3案はそれぞれ共感の仕方や質問の切り口を変えて、少し違う雰囲気にする
 - 指定された文字数の目安を守り、実際にそのまま送れる文にする
 - 返信文のみを出力し、説明や補足は書かない`;
 
@@ -317,9 +322,9 @@ function buildPrompt(message) {
   const name = $("nameInput").value.trim();
   if (name) {
     const callName = name + currentSuffix;
-    prompt += `相手の名前: ${name}\n3案すべて、必ず文頭を「${callName}」への呼びかけ（例:「${callName}、」「${callName}！」）から始めてください。呼び方は「${callName}」のままにして、敬称を勝手に変えたり付け足したりしないでください。\n\n`;
+    prompt += `相手の名前: ${name}\n必ず文頭を「${callName}」への呼びかけ（例:「${callName}、」「${callName}！」）から始めてください。呼び方は「${callName}」のままにして、敬称を勝手に変えたり付け足したりしないでください。\n\n`;
   }
-  prompt += `相手からのメッセージ:\n${message}\n\nこのメッセージへの返信を3案作ってください。`;
+  prompt += `相手からのメッセージ:\n${message}\n\nこのメッセージへの返信を1つ作ってください。`;
   return prompt;
 }
 
@@ -360,9 +365,9 @@ async function generate() {
             schema: {
               type: "object",
               properties: {
-                replies: { type: "array", items: { type: "string" } },
+                reply: { type: "string" },
               },
-              required: ["replies"],
+              required: ["reply"],
               additionalProperties: false,
             },
           },
@@ -391,7 +396,7 @@ async function generate() {
     }
     const textBlock = data.content.find((b) => b.type === "text");
     const parsed = JSON.parse(textBlock.text);
-    renderResults(parsed.replies || []);
+    renderResults(parsed.reply ? [parsed.reply] : []);
   } catch (e) {
     if (e instanceof TypeError) {
       showError("通信エラーです。ネット接続を確認してください。");
