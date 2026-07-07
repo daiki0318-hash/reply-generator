@@ -52,6 +52,37 @@
     outline: none;
   }
   textarea:focus { border-color: var(--accent); }
+  .name-row { display: flex; gap: 8px; align-items: stretch; }
+  .name-row input {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 16px;
+    background: var(--card);
+    color: var(--text);
+    outline: none;
+  }
+  .name-row input:focus { border-color: var(--accent); }
+  .suffixes { display: flex; gap: 6px; }
+  .suffix {
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .suffix.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
   .tones { display: flex; gap: 8px; }
   .tone {
     flex: 1;
@@ -162,6 +193,16 @@
 </header>
 
 <main>
+  <label class="section">相手の名前（任意）</label>
+  <div class="name-row">
+    <input id="nameInput" type="text" placeholder="例: たける" autocomplete="off">
+    <div class="suffixes">
+      <button class="suffix" data-suffix="くん">くん</button>
+      <button class="suffix" data-suffix="さん">さん</button>
+      <button class="suffix active" data-suffix="">つけない</button>
+    </div>
+  </div>
+
   <label class="section">相手からのメッセージを貼り付け</label>
   <textarea id="input" placeholder="ここに相手のメッセージをペースト…"></textarea>
 
@@ -214,6 +255,25 @@ const SYSTEM_PROMPT = `あなたは20代の日本人女性として、LINEやメ
 
 const $ = (id) => document.getElementById(id);
 let currentTone = "friendly";
+let currentSuffix = localStorage.getItem("partnerSuffix") ?? "";
+
+// name & suffix (persisted)
+$("nameInput").value = localStorage.getItem("partnerName") || "";
+$("nameInput").addEventListener("input", () => {
+  localStorage.setItem("partnerName", $("nameInput").value.trim());
+});
+document.querySelectorAll(".suffix").forEach((btn) => {
+  if (btn.dataset.suffix === currentSuffix) {
+    document.querySelectorAll(".suffix").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+  }
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".suffix").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentSuffix = btn.dataset.suffix;
+    localStorage.setItem("partnerSuffix", currentSuffix);
+  });
+});
 
 // tone buttons
 document.querySelectorAll(".tone").forEach((btn) => {
@@ -249,6 +309,17 @@ function clearError() {
 }
 
 $("generateBtn").addEventListener("click", generate);
+
+function buildPrompt(message) {
+  let prompt = `トーン: ${TONES[currentTone]}\n\n`;
+  const name = $("nameInput").value.trim();
+  if (name) {
+    const callName = name + currentSuffix;
+    prompt += `相手の名前: ${name}\n3案すべて、必ず文頭を「${callName}」への呼びかけ（例:「${callName}、」「${callName}！」）から始めてください。呼び方は「${callName}」のままにして、敬称を勝手に変えたり付け足したりしないでください。\n\n`;
+  }
+  prompt += `相手からのメッセージ:\n${message}\n\nこのメッセージへの返信を3案作ってください。`;
+  return prompt;
+}
 
 async function generate() {
   clearError();
@@ -297,7 +368,7 @@ async function generate() {
         messages: [
           {
             role: "user",
-            content: `トーン: ${TONES[currentTone]}\n\n相手からのメッセージ:\n${message}\n\nこのメッセージへの返信を3案作ってください。`,
+            content: buildPrompt(message),
           },
         ],
       }),
