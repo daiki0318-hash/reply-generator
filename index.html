@@ -247,10 +247,10 @@ const SYSTEM_PROMPT = `あなたは20代の日本人女性として、LINEやメ
 ルール:
 - 20代女性らしい自然な言葉づかいにする（わざとらしい若者言葉は使いすぎない）
 - 絵文字を自然に使う（指定されたトーンに合わせる）
-- 相手のメッセージの内容にきちんと反応し、話題を広げたり質問を返したりして会話が続くようにする
+- 3案すべて、まず相手のメッセージ内容への共感をひとこと示し、そのうえで必ず質問をひとつ返して会話が続くようにする
 - 重すぎず、媚びすぎず、感じの良い返信にする
-- 3案はそれぞれ少し違う方向性（例：共感重視／質問で広げる／軽いノリ）にする
-- 長すぎない、実際にそのまま送れる長さにする
+- 3案はそれぞれ共感の仕方や質問の切り口を変えて、少し違う雰囲気にする
+- 指定された文字数の目安を守り、実際にそのまま送れる文にする
 - 返信文のみを出力し、説明や補足は書かない`;
 
 const $ = (id) => document.getElementById(id);
@@ -311,7 +311,9 @@ function clearError() {
 $("generateBtn").addEventListener("click", generate);
 
 function buildPrompt(message) {
+  const targetLen = Math.max(20, Math.round(message.length * 1.1));
   let prompt = `トーン: ${TONES[currentTone]}\n\n`;
+  prompt += `文字数の目安: 各案とも約${targetLen}文字（相手のメッセージの1割増しくらい）にする。大きく超えたり短くなったりしない。\n\n`;
   const name = $("nameInput").value.trim();
   if (name) {
     const callName = name + currentSuffix;
