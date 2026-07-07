@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>返信メーカー</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>">
+<style>
+  :root {
+    --bg: #fdf6f8;
+    --card: #ffffff;
+    --accent: #f47ea9;
+    --accent-dark: #e05a8c;
+    --text: #4a3b42;
+    --muted: #9b8a92;
+    --border: #f3dde6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px 8px;
+  }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header h1 span { margin-right: 6px; }
+  #settingsBtn {
+    background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px;
+  }
+  main { padding: 8px 16px; max-width: 560px; margin: 0 auto; }
+  label.section {
+    display: block; font-size: 13px; font-weight: 600; color: var(--muted);
+    margin: 14px 4px 6px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 16px;
+    line-height: 1.5;
+    background: var(--card);
+    color: var(--text);
+    resize: vertical;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .tones { display: flex; gap: 8px; }
+  .tone {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tone.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+  #generateBtn {
+    width: 100%;
+    margin-top: 18px;
+    padding: 15px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(244,126,169,.35);
+  }
+  #generateBtn:disabled { opacity: .55; box-shadow: none; }
+  #status { text-align: center; font-size: 13px; color: var(--muted); margin-top: 12px; min-height: 18px; }
+  #error {
+    display: none;
+    margin-top: 12px; padding: 12px 14px;
+    background: #fff0f0; border: 1px solid #f5c2c2; border-radius: 12px;
+    font-size: 13px; color: #b03a3a; line-height: 1.5;
+  }
+  .reply-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-top: 12px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color .15s;
+  }
+  .reply-card:active { border-color: var(--accent); }
+  .reply-card p { font-size: 15px; line-height: 1.7; white-space: pre-wrap; padding-right: 30px; }
+  .reply-card .copy-hint {
+    position: absolute; top: 12px; right: 12px;
+    font-size: 16px; color: var(--muted);
+  }
+  .reply-card.copied { border-color: var(--accent); background: #fff5f9; }
+  .reply-card.copied .copy-hint { color: var(--accent-dark); }
+  #copiedToast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; font-size: 14px;
+    padding: 10px 22px; border-radius: 999px; opacity: 0;
+    transition: opacity .25s; pointer-events: none; z-index: 50;
+  }
+  #copiedToast.show { opacity: 1; }
+  /* settings modal */
+  #settingsModal {
+    display: none;
+    position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100;
+    align-items: flex-end;
+  }
+  #settingsModal.open { display: flex; }
+  .modal-body {
+    background: var(--card);
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px 34px;
+  }
+  .modal-body h2 { font-size: 17px; margin-bottom: 14px; }
+  .modal-body input {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15px;
+    outline: none;
+  }
+  .modal-body input:focus { border-color: var(--accent); }
+  .modal-body .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-actions button {
+    flex: 1; padding: 13px; border-radius: 12px; font-size: 15px; cursor: pointer;
+  }
+  #saveKeyBtn { background: var(--accent); border: none; color: #fff; font-weight: 700; }
+  #closeModalBtn { background: none; border: 1.5px solid var(--border); color: var(--muted); }
+  .spinner {
+    display: inline-block; width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+    border-radius: 50%; animation: spin .7s linear infinite;
+    vertical-align: -3px; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>💌</span>返信メーカー</h1>
+  <button id="settingsBtn" title="設定">⚙️</button>
+</header>
+
+<main>
+  <label class="section">相手からのメッセージを貼り付け</label>
+  <textarea id="input" placeholder="ここに相手のメッセージをペースト…"></textarea>
+
+  <label class="section">トーン</label>
+  <div class="tones">
+    <button class="tone" data-tone="sweet">甘め 💕</button>
+    <button class="tone active" data-tone="friendly">フレンドリー ✨</button>
+    <button class="tone" data-tone="modest">控えめ 🌸</button>
+  </div>
+
+  <button id="generateBtn">返信を考える</button>
+  <div id="status"></div>
+  <div id="error"></div>
+  <div id="results"></div>
+</main>
+
+<div id="copiedToast">コピーしました 📋</div>
+
+<div id="settingsModal">
+  <div class="modal-body">
+    <h2>⚙️ 設定</h2>
+    <label class="section" style="margin-top:0">Claude APIキー</label>
+    <input id="apiKeyInput" type="password" placeholder="sk-ant-api03-..." autocomplete="off">
+    <p class="note">キーはこの端末のブラウザ内（localStorage）にのみ保存され、Anthropic以外には送信されません。<br>キーの発行: console.anthropic.com → API Keys</p>
+    <div class="modal-actions">
+      <button id="closeModalBtn">閉じる</button>
+      <button id="saveKeyBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TONES = {
+  sweet: "甘め：少し距離が近く、可愛らしく甘えた雰囲気。相手をドキッとさせるような一言も混ぜる。💕😊🥰などの絵文字を自然に使う。",
+  friendly: "フレンドリー：明るく親しみやすく、会話が弾む雰囲気。😊✨🙌などの絵文字を自然に使う。",
+  modest: "控えめ：丁寧で奥ゆかしく、上品な雰囲気。絵文字は少なめに（1通に1〜2個程度）。🌸😌など柔らかいものを使う。",
+};
+
+const SYSTEM_PROMPT = `あなたは20代の日本人女性として、LINEやメッセージアプリの返信文を作るアシスタントです。
+ユーザーが貼り付けた「相手からのメッセージ」に対して、相手に好感を持ってもらえる自然な返信を3案作成してください。
+
+ルール:
+- 20代女性らしい自然な言葉づかいにする（わざとらしい若者言葉は使いすぎない）
+- 絵文字を自然に使う（指定されたトーンに合わせる）
+- 相手のメッセージの内容にきちんと反応し、話題を広げたり質問を返したりして会話が続くようにする
+- 重すぎず、媚びすぎず、感じの良い返信にする
+- 3案はそれぞれ少し違う方向性（例：共感重視／質問で広げる／軽いノリ）にする
+- 長すぎない、実際にそのまま送れる長さにする
+- 返信文のみを出力し、説明や補足は書かない`;
+
+const $ = (id) => document.getElementById(id);
+let currentTone = "friendly";
+
+// tone buttons
+document.querySelectorAll(".tone").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tone").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentTone = btn.dataset.tone;
+  });
+});
+
+// settings modal
+$("settingsBtn").addEventListener("click", () => {
+  $("apiKeyInput").value = localStorage.getItem("anthropicApiKey") || "";
+  $("settingsModal").classList.add("open");
+});
+$("closeModalBtn").addEventListener("click", () => $("settingsModal").classList.remove("open"));
+$("saveKeyBtn").addEventListener("click", () => {
+  const key = $("apiKeyInput").value.trim();
+  if (key) localStorage.setItem("anthropicApiKey", key);
+  $("settingsModal").classList.remove("open");
+});
+$("settingsModal").addEventListener("click", (e) => {
+  if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
+});
+
+function showError(msg) {
+  const el = $("error");
+  el.textContent = msg;
+  el.style.display = "block";
+}
+function clearError() {
+  $("error").style.display = "none";
+}
+
+$("generateBtn").addEventListener("click", generate);
+
+async function generate() {
+  clearError();
+  const message = $("input").value.trim();
+  if (!message) { showError("相手のメッセージを貼り付けてください。"); return; }
+
+  const apiKey = localStorage.getItem("anthropicApiKey");
+  if (!apiKey) {
+    showError("APIキーが未設定です。右上の⚙️から設定してください。");
+    $("settingsModal").classList.add("open");
+    return;
+  }
+
+  const btn = $("generateBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>考え中…';
+  $("results").innerHTML = "";
+  $("status").textContent = "";
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model: "claude-opus-4-8",
+        max_tokens: 2000,
+        system: SYSTEM_PROMPT,
+        output_config: {
+          format: {
+            type: "json_schema",
+            schema: {
+              type: "object",
+              properties: {
+                replies: { type: "array", items: { type: "string" } },
+              },
+              required: ["replies"],
+              additionalProperties: false,
+            },
+          },
+        },
+        messages: [
+          {
+            role: "user",
+            content: `トーン: ${TONES[currentTone]}\n\n相手からのメッセージ:\n${message}\n\nこのメッセージへの返信を3案作ってください。`,
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      let detail = "";
+      try { detail = (await res.json())?.error?.message || ""; } catch {}
+      if (res.status === 401) throw new Error("APIキーが正しくないようです。⚙️から確認してください。");
+      if (res.status === 429) throw new Error("リクエストが多すぎます。少し待ってからもう一度試してください。");
+      if (res.status === 529) throw new Error("Claudeが混み合っています。少し待ってからもう一度試してください。");
+      throw new Error(`エラーが発生しました (${res.status}) ${detail}`);
+    }
+
+    const data = await res.json();
+    if (data.stop_reason === "refusal") {
+      throw new Error("この内容には返信案を作れませんでした。別のメッセージで試してください。");
+    }
+    const textBlock = data.content.find((b) => b.type === "text");
+    const parsed = JSON.parse(textBlock.text);
+    renderResults(parsed.replies || []);
+  } catch (e) {
+    if (e instanceof TypeError) {
+      showError("通信エラーです。ネット接続を確認してください。");
+    } else {
+      showError(e.message);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "返信を考える";
+  }
+}
+
+function renderResults(replies) {
+  const container = $("results");
+  container.innerHTML = "";
+  if (!replies.length) { showError("返信案を生成できませんでした。もう一度試してください。"); return; }
+  $("status").textContent = "タップでコピーできます";
+  replies.forEach((text) => {
+    const card = document.createElement("div");
+    card.className = "reply-card";
+    const p = document.createElement("p");
+    p.textContent = text;
+    const hint = document.createElement("span");
+    hint.className = "copy-hint";
+    hint.textContent = "📋";
+    card.appendChild(p);
+    card.appendChild(hint);
+    card.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        // fallback for older browsers
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      document.querySelectorAll(".reply-card").forEach((c) => c.classList.remove("copied"));
+      card.classList.add("copied");
+      const toast = $("copiedToast");
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1500);
+    });
+    container.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
